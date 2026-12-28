@@ -1,0 +1,9 @@
+# Multi-video review
+
+Build a page per cut with `python scripts/collection.py TAKES review.html --version cut02`. Keep the page and media on the same volume, with the relative paths unchanged. Use Chrome or Edge locally. No server or account required. Use a unique version for every edit.
+
+- Each direct subfolder is a take. Include a CFR video.mp4 and optionally timeline.json from interview_batch.py. Put matching alt-LABEL.mp4 variants beside the take to A/B them at the same frame. Grade, voice mix and blur variants must have identical timing. The generator checks frame counts and rates.
+- Add final-cut English or translated SRT files named by language. Run `python scripts/caption_tracks.py TAKE` for each take lacking karaoke.json. A matching en.words.json such as `{"1":[500,880]}` supplies absolute word start times in milliseconds by cue number. Provide one time per whitespace-separated word for every cue. Without word marks, timing is estimated evenly within each cue. This does not transcribe or translate. Retime the subtitle source after recutting. Check names, figures, speaker changes and line lengths.
+- Select a take, click a cut, pause, step by frame or mark a range. Choose a language and style. Save a note, then export JSON before closing. The file stores take, view, fps, inclusive frame range and text. Reimport only into the matching version. Review instructions manually. This format is distinct from the single-video review binder.
+- Use [Video Studio](STUDIO.md) for live grading, masks, subtitle edits, multi-take and area notes. This lightweight collection player switches pre-rendered variants.
+- No cloud upload, downloads of weights or external messaging. Verify media rights and local dependencies before distribution. Never put actual footage or notes into the portable kit.

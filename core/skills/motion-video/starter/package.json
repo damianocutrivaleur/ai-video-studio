@@ -1,0 +1,30 @@
+{
+  "name": "motion-video-starter",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "typecheck": "tsc",
+    "cues": "tsx scripts/plan.ts",
+    "stills": "tsx scripts/qa_stills.ts",
+    "render": "remotion render src/index.ts Story out/story.mp4 --log=error",
+    "review": "tsx scripts/review_timeline.ts"
+  },
+  "dependencies": {
+    "@remotion/bundler": "4.0.551",
+    "@remotion/cli": "4.0.551",
+    "@remotion/google-fonts": "4.0.551",
+    "@remotion/paths": "4.0.551",
+    "@remotion/renderer": "4.0.551",
+    "@remotion/transitions": "4.0.551",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.551"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2"
+  }
+}

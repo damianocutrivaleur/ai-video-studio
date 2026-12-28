@@ -1,0 +1,80 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Screening room</title>
+<style>
+*{box-sizing:border-box}body{background:#0b1425;color:#f3f6fc;font:16px system-ui;margin:2vw}
+header,nav,section{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+h1{font-size:26px;margin:0 auto 0 0}small,time{color:#b2c6e4}
+button,select,input,textarea,label{font:inherit;border:1px solid #3a4860;border-radius:9px;background:#1b2940;color:inherit;padding:.55em .8em}
+button,label{cursor:pointer}button:hover,button.active,.hot{color:#122031;background:#ccff57}
+main{display:grid;grid-template-columns:3fr 1fr;gap:22px}aside{max-height:76vh;overflow:auto}article{min-width:0}
+#screen{position:relative;background:black}video{display:block;width:100%;aspect-ratio:16/9}
+#words{position:absolute;text-align:center;left:2%;right:2%;bottom:16%;font-weight:700;font-size:clamp(15px,1.8vw,34px);text-shadow:0 1px 5px #000;pointer-events:none}
+#words span{display:inline-block;padding:0 .14em;border-radius:4px}#words .on{background:#2850de}
+#words.underline .on{background:none;border-bottom:4px solid #ccff57}#words.plain .on{background:none}
+textarea{width:100%;resize:vertical}aside button{margin:5px 3px;overflow-wrap:anywhere;text-align:left}
+#list button{display:block;width:95%}#status{color:#ccff57}section{margin-top:12px}
+@media(max-width:850px){main{display:block}}
+</style>
+<header><h1>Screening room <small id="version"></small></h1><span id="status"></span><label>Import JSON<input type="file" id="import" accept=".json" hidden></label><button class="hot" id="export">Export notes</button></header>
+<nav id="takes"></nav>
+<main><article><div id="screen"><video id="player" controls playsinline preload="auto"></video><div id="words"></div></div>
+<section>View <select id="view"></select> Captions <select id="lang"></select><select id="style"><option>highlight</option><option>underline</option><option>plain</option></select></section>
+<section><button id="prev">−1 frame</button><button id="next">+1 frame</button><time id="clock"></time><button id="mark">Mark in</button><small id="range"></small></section>
+<textarea id="note" rows="2" placeholder="Pause here and describe the change."></textarea>
+<section><button id="save" class="hot">Add note</button><small>Export JSON before closing the page.</small></section></article>
+<aside><h3>Jump to cut</h3><div id="cuts"></div><h3>Notes</h3><div id="list"></div></aside></main>
+<script>
+'use strict'
+const data=/*DATA*/, $=id=>document.getElementById(id), v=$('player'), tracks=data.takes
+let current, notes=[], mark=null, dirty=false
+const button=(txt,fn)=>{let b=document.createElement('button');b.textContent=txt;b.onclick=fn;return b}
+const options=(el,items)=>el.replaceChildren(...items.map(x=>new Option(x,x)))
+function frame(){return Math.min(current.frames-1,Math.floor((v.currentTime||0)*current.fps+.0001))}
+function seek(f){v.pause();v.currentTime=(Math.max(0,Math.min(current.frames-1,f))+.05)/current.fps}
+function view(pos){v.pause();v.onloadedmetadata=()=>{seek(pos);paint()};v.src=current.files[$('view').value]}
+function select(x){
+ if($('note').value.trim()){ $('status').textContent='Save or clear your draft first';return }
+ current=x;mark=null;$('range').textContent=''
+ options($('view'),Object.keys(x.files));options($('lang'),['off',...Object.keys(x.cues)])
+ if(x.cues.en)$('lang').value='en'
+ $('takes').replaceChildren(...tracks.map(t=>{let b=button(t.name,()=>select(t));b.className=t===x?'active':'';return b}))
+ $('cuts').replaceChildren(...x.cuts.map((c,i)=>button(String(i+1).padStart(2,'0')+' · '+(c.at/x.fps).toFixed(1)+'s',()=>seek(c.at))))
+ view(0);draw()
+}
+function paint(){
+ const ms=v.currentTime*1000, cue=current.cues[$('lang').value]?.find(c=>c.a<=ms&&ms<c.b)
+ $('clock').textContent='Frame '+frame()+' / '+current.frames+(cue?.estimated?' · estimated timing':'')
+ const el=$('words');el.replaceChildren();el.className=$('style').value
+ if(cue)cue.text.trim().split(/\s+/).forEach((word,i)=>{let span=document.createElement('span');span.textContent=word;if(ms>=cue.starts[i]&&ms<(cue.starts[i+1]??cue.b))span.className='on';el.append(span)})
+}
+function draw(){
+ $('list').replaceChildren(...notes.filter(n=>n.take===current.name).map(n=>button(n.from+'–'+n.to+' · '+n.text,()=>{ $('view').value=n.view;view(n.from)})))
+ $('status').textContent=notes.length+' notes'+(dirty?' · unsaved':'')
+}
+$('prev').onclick=()=>seek(frame()-1);$('next').onclick=()=>seek(frame()+1)
+$('mark').onclick=()=>{v.pause();mark=mark===null?frame():null;$('range').textContent=mark===null?'':'From frame '+mark}
+$('note').onfocus=()=>v.pause()
+$('save').onclick=()=>{
+ let text=$('note').value.trim();if(!text)return
+ let f=frame(),a=mark??f
+ notes.push({take:current.name,view:$('view').value,from:Math.min(a,f),to:Math.max(a,f),fps:current.fps,text,language:$('lang').value,style:$('style').value})
+ $('note').value='';mark=null;$('range').textContent='';dirty=true;draw()
+}
+function payload(){return JSON.stringify({version:data.version,notes},null,2)}
+function restore(s){
+ let obj=JSON.parse(s)
+ if(obj.version!==data.version||!Array.isArray(obj.notes)||!obj.notes.every(n=>{
+ let x=tracks.find(t=>t.name===n.take)
+ return x&&x.fps===n.fps&&Number.isInteger(n.from)&&Number.isInteger(n.to)&&0<=n.from&&n.from<=n.to&&n.to<x.frames&&Object.hasOwn(x.files,n.view)&&typeof n.text==='string'
+ }))throw Error('Incompatible notes')
+ notes=obj.notes;dirty=false;draw()
+}
+$('export').onclick=()=>{
+ let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([payload()],{type:'application/json'}));a.download='notes-'+data.version+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);dirty=false;draw()
+}
+$('import').onchange=async e=>{try{if(!dirty||confirm('Replace unsaved notes?'))restore(await e.target.files[0].text())}catch{$('status').textContent='Check version, take and frame range'}e.target.value=''}
+$('view').onchange=()=>view(frame());$('lang').onchange=$('style').onchange=paint
+$('version').textContent=data.version;select(tracks[0])
+v.onseeked=paint;v.onplay=()=>{function tick(){paint();if(!v.paused)requestAnimationFrame(tick)}tick()}
+window.onbeforeunload=e=>{if(dirty||$('note').value.trim()){e.preventDefault();e.returnValue=''}}
+</script></html>
