@@ -1,0 +1,35 @@
+name: Publish AI Video Studio
+on:
+  push:
+    branches: [main]
+    paths: [VERSION]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: public-release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Package the public commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init -q
+          git fetch --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          version=$(cat VERSION)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          git archive --format=zip --prefix=ai-video-studio/ -o "$RUNNER_TEMP/ai-video-studio.zip" HEAD -- . ':(exclude).github'
+          cd "$RUNNER_TEMP"
+          unzip -tq ai-video-studio.zip
+          sha256sum ai-video-studio.zip > SHA256SUMS
+      - name: Publish stable download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create "v$VERSION" "$RUNNER_TEMP/ai-video-studio.zip" "$RUNNER_TEMP/SHA256SUMS" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "AI Video Studio $VERSION" --notes-file CHANGELOG.md --latest
